@@ -1,0 +1,7 @@
+packages:
+  - isc-dhcp-server
+  - bind9
+  - bind9utils
+  - bind9-doc
+  - dnsutils
+

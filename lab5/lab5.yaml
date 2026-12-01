@@ -1,0 +1,6 @@
+---
+name: Lab 5
+hosts: linux
+
+  tasks:
+    name: Task 1
