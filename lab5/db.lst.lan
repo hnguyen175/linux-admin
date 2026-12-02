@@ -1,0 +1,22 @@
+;
+; BIND data file for local loopback interface
+;
+
+$TTL 1D
+
+@ IN SOA lst1.lst.lan. admin.lst.lan. (
+  12012601 ; Serial
+  604800 ; Refresh
+  86400 ; Retry
+  2419200 ; Expire
+  604800 ) ; Negative Cache TTL
+;
+; NS server
+@ IN  NS  ns1.lst.lan.
+; Custom DNS Records
+lst1  IN A  192.168.122.201
+lst2  IN A  192.168.122.202
+
+;hosts
+www IN  A   129.168.122.202
+db  IN  CNAME www

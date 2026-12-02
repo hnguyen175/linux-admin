@@ -1,0 +1,4 @@
+zone "lst.lan" {
+  type master;
+  file "/etc/bin/zones/db.lst.lan"
+}

@@ -1,0 +1,13 @@
+acl "trusted" {
+  192.168.122.0/24;
+  localhost;
+};
+
+options {
+        directory "/var/cache/bind";
+        recursion yes;
+        allow-recursion {trusted;};
+        listen-on {192.168.122.201; 127.0.0.1;};
+        allow-transfer {none;};
+        dnssec-validation auto;
+};

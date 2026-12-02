@@ -1,6 +1,50 @@
 ---
-name: Lab 5
-hosts: linux
+- name: Lab 5
+  hosts: lsts
+  gather_facts: false
+
+  vars_files:
+    - packages.yaml
 
   tasks:
-    name: Task 1
+    - name: Install packages on lst1
+      ansible.builtin.apt:
+        name: "{{ packages_lst1 }}"
+        update_cache: true
+        state: present
+      when: inventory_hostname == 'lst1'
+
+    - name: Install packages on lst2
+      ansible.builtin.apt:
+        name: "{{ packages_lst2 }}"
+        update_cache: true
+        state: present
+      when: inventory_hostname == 'lst2'
+
+    - name: Allow dns
+      community.general.ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+        log: true
+        from: 192.168.122.0/24
+      loop:
+        - 53
+      when: inventory_hostname == 'lst1'
+
+    - name: Allow ssh
+      community.general.ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+        log: true
+        from: 192.168.122.0/24
+      loop:
+        - 4333
+      when: inventory_hostname == 'lst2'
+
+
+    - name: Activate ufw
+      community.general.ufw:
+        state: enabled
+      when: inventory_hostname == 'lst2'

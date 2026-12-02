@@ -1,7 +1,10 @@
-packages:
+packages_lst1:
   - isc-dhcp-server
   - bind9
   - bind9utils
   - bind9-doc
   - dnsutils
 
+packages_lst2:
+  - apache2
+  - ufw
