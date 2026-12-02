@@ -1,0 +1,11 @@
+---
+- name: Installing ripgrep
+  hosts: linux
+  gather_facts: false
+
+  tasks:
+    - name: Install ripgrep
+      ansible.builtin.apt:
+        package: ripgrep
+        state: present
+        update-cache: yes
