@@ -7,82 +7,94 @@
     - packages.yaml
 
   tasks:
-    - name: Remove packages on lst1
-      ansible.builtin.apt:
-        name: "{{ packages_lst1 }}"
-        state: absent
+    - tags: pkg_lst1
       when: inventory_hostname == 'lst1'
+      block:
+      - name: Remove packages on lst1
+        ansible.builtin.apt:
+          name: "{{ packages_lst1 }}"
+          state: absent
 
-    - name: Remove packages on lst2
-      ansible.builtin.apt:
-        name: "{{ packages_lst2 }}"
-        state: absent
+      - name: Allow dns
+        community.general.ufw:
+          delete: true
+          rule: allow
+          port: "{{ item }}"
+          proto: any
+          log: true
+          from: 192.168.122.0/24
+        loop:
+          - 53
+
+      - name: Purge packages on lst1
+        ansible.builtin.apt:
+          name: "{{ packages_topurge_lst1 }}"
+          state: absent
+          purge: true
+
+    - tags: pkg_lst2
       when: inventory_hostname == 'lst2'
+      block:
+      - name: Remove packages on lst2
+        ansible.builtin.apt:
+          name: "{{ packages_lst2 }}"
+          state: absent
 
-    - name: Purge packages on lst1
-      ansible.builtin.apt:
-        name: "{{ packages_topurge_lst1 }}"
-        state: absent
-        purge: true
-      when: inventory_hostname == 'lst1'
+      - name: Purge packages on lst2
+        ansible.builtin.apt:
+          name: "{{ packages_topurge_lst2 }}"
+          state: absent
+          purge: true
 
-    - name: Purge packages on lst2
-      ansible.builtin.apt:
-        name: "{{ packages_topurge_lst2 }}"
-        state: absent
-        purge: true
-      when: inventory_hostname == 'lst2'
+    - tags: configure_bind9
+      block:
+      - name: Remove /etc/bind folder
+        ansible.builtin.file:
+          path: /etc/bind
+          state: absent
+        when: inventory_hostname == 'lst1'
+        notify: Refresh DNS
 
-    - name: Remove /etc/bind folder
-      ansible.builtin.file:
-        path: /etc/bind
-        state: absent
-      when: inventory_hostname == 'lst1'
+    - tags: verify_installed
+      block:
+      - name: Gather installed packages
+        ansible.builtin.include_tasks: ../tasks/verify_packages.yaml
+        vars:
+          packages_to_verify: "{{ packages_lst1 if inventory_hostname == 'lst1' else packages_lst2 }}"
 
-    - name: Gather installed packages
-      ansible.builtin.package_facts:
-        manager: auto
+    - tags: set_dns_host
+      notify: Refresh DNS
+      block:
+      - name: Restore /etc/dhcp/dhcpd.conf from backup
+        include_tasks: ../tasks/restore-backup.yaml
+        vars:
+          file_path: /etc/dhcp/dhcpd.conf
+        when: inventory_hostname == 'lst1'
 
-    - name: Report if packages are not installed on lst1
-      ansible.builtin.debug:
-        msg: "{{ item }} is not installed on {{ inventory_hostname }}"
-      when:
-        - inventory_hostname == 'lst1'
-        - "item not in ansible_facts.packages"
-      loop: "{{ packages_lst1 }}"
+      - name: Restore /etc/network/interfaces.d/enp1s0.network from backup
+        include_tasks: ../tasks/restore-backup.yaml
+        vars:
+          file_path: /etc/network/interfaces.d/enp1s0.network
+        when: inventory_hostname != 'lst-dhcp'
 
-    - name: Report if packages are not installed on lst2
-      ansible.builtin.debug:
-        msg: "{{ item }} is not installed on {{ inventory_hostname }}"
-      when:
-        - inventory_hostname == 'lst2'
-        - "item not in ansible_facts.packages"
-      loop: "{{ packages_lst2 }}"
+  handlers:
+    - tags: restart_services
+      block:
+      - name: Restart isc-dhcp-server service
+        ansible.builtin.service:
+          name: isc-dhcp-server
+          state: restarted
+        when: inventory_hostname == 'lst1'
+        listen: Refresh DNS
 
-    - name: Restore /etc/dhcp/dhcpd.conf from backup
-      include_tasks: ../tasks/restore-backup.yaml
-      vars:
-        file_path: /etc/dhcp/dhcpd.conf
-      when: inventory_hostname == 'lst1'
+      - name: Restart networking service
+        ansible.builtin.service:
+          name: networking
+          state: restarted
+        when: inventory_hostname != 'lst-dhcp'
+        listen: Refresh DNS
 
-    - name: Restore /etc/network/interfaces.d/enp1s0.network from backup
-      include_tasks: ../tasks/restore-backup.yaml
-      vars:
-        file_path: /etc/network/interfaces.d/enp1s0.network
-      when: inventory_hostname != 'lst-dhcp'
-
-    - name: Restart isc-dhcp-server service
-      ansible.builtin.service:
-        name: isc-dhcp-server
-        state: restarted
-      when: inventory_hostname == 'lst1'
-
-    - name: Restart networking service
-      ansible.builtin.service:
-        name: networking
-        state: restarted
-      when: inventory_hostname != 'lst-dhcp'
-
-    - name: Refresh enp1s0 network interface
-      ansible.builtin.command: networkctl renew enp1s0
-      when: inventory_hostname == 'lst-dhcp'
+      - name: Refresh enp1s0 network interface
+        ansible.builtin.command: networkctl renew enp1s0
+        when: inventory_hostname == 'lst-dhcp'
+        listen: Refresh DNS

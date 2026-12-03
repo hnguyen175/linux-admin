@@ -7,156 +7,154 @@
     - packages.yaml
 
   tasks:
-    - name: Install packages on lst1
-      ansible.builtin.apt:
-        name: "{{ packages_lst1 }}"
-        update_cache: true
-        state: present
+    - tags: pkg_lst1
       when: inventory_hostname == 'lst1'
+      block:
+      - name: Install packages on lst1
+        ansible.builtin.apt:
+          name: "{{ packages_lst1 }}"
+          update_cache: true
+          state: present
 
-    - name: Allow dns
-      community.general.ufw:
-        rule: allow
-        port: "{{ item }}"
-        proto: any
-        log: true
-        from: 192.168.122.0/24
-      loop:
-        - 53
-      when: inventory_hostname == 'lst1'
+      - name: Allow dns
+        community.general.ufw:
+          rule: allow
+          port: "{{ item }}"
+          proto: any
+          log: true
+          from: 192.168.122.0/24
+        loop:
+          - 53
 
-    - name: Install packages on lst2
-      ansible.builtin.apt:
-        name: "{{ packages_lst2 }}"
-        update_cache: true
-        state: present
+    - tags: pkg_lst2
       when: inventory_hostname == 'lst2'
+      block:
+      - name: Install packages on lst2
+        ansible.builtin.apt:
+          name: "{{ packages_lst2 }}"
+          update_cache: true
+          state: present
 
-    - name: Allow ssh
-      community.general.ufw:
-        rule: allow
-        port: "{{ item }}"
-        proto: tcp
-        log: true
-        from: 192.168.122.0/24
-      loop:
-        - 4333
-      when: inventory_hostname == 'lst2'
+      - name: Allow ssh
+        community.general.ufw:
+          rule: allow
+          port: "{{ item }}"
+          proto: tcp
+          log: true
+          from: 192.168.122.0/24
+        loop:
+          - 4333
 
-    - name: Activate ufw
-      community.general.ufw:
-        state: enabled
-      when: inventory_hostname == 'lst2'
+      - name: Activate ufw
+        community.general.ufw:
+          state: enabled
+        when: inventory_hostname == 'lst2'
 
-    - name: Gather installed packages
-      ansible.builtin.package_facts:
-        manager: auto
+      - name: UFW status
+        ansible.builtin.command: ufw status numbered
+        register: ufw_status
 
-    - name: Report if packages are not installed on lst1
-      ansible.builtin.debug:
-        msg: "{{ item }} is installed on {{ inventory_hostname }}"
-      when:
-        - inventory_hostname == 'lst1'
-        - "item in ansible_facts.packages"
-      loop: "{{ packages_lst1 }}"
+      - name: Dump ufw status
+        ansible.builtin.debug:
+          var: ufw_status.stdout_lines
 
-    - name: Report if packages are not installed on lst2
-      ansible.builtin.debug:
-        msg: "{{ item }} is installed on {{ inventory_hostname }}"
-      when:
-        - inventory_hostname == 'lst2'
-        - "item in ansible_facts.packages"
-      loop: "{{ packages_lst2 }}"
+    - tags: verify_installed
+      block:
+      - name: Report if packages are installed on lst1
+        ansible.builtin.include_tasks: ../tasks/verify_packages.yaml
+        vars:
+          packages_to_verify: "{{ packages_lst1 if inventory_hostname == 'lst1' else packages_lst2 }}"
 
-    - name: UFW status
-      ansible.builtin.command: ufw status numbered
-      register: ufw_status
-      when: inventory_hostname == 'lst2'
-
-    - name: Dump ufw status
-      when: inventory_hostname == 'lst2'
-      ansible.builtin.debug:
-        var: ufw_status.stdout_lines
-
-    - name: Copy the new dhcp.conf to remote
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/dhcpd.conf"
-        dest: /etc/dhcp/dhcpd.conf
-        owner: root
-        group: root
-        mode: "0644"
-        backup: true
-      notify: Restart isc-dhcp-server service
+    - tags: configure_bind9
       when: inventory_hostname == 'lst1'
+      block:
+      - name: Get /etc/bind stat
+        ansible.builtin.include_tasks: ../tasks/stat.yaml
+        vars:
+          dir_path: /etc/bind
+          dir_stat: bind_stat
 
-    - name: Get /etc/bind stat
-      ansible.builtin.stat:
-        path: /etc/bind
-      register: bind_stat
+      - name: Copy named.conf.local to remote
+        ansible.builtin.copy:
+          src: "{{ playbook_dir }}/named.conf.local"
+          dest: /etc/bind/named.conf.local
+          owner: "{{ bind_stat.uid }}"
+          group: "{{ bind_stat.gid }}"
+          mode: "{{ bind_stat.mode }}"
+          backup: true
+          validate: named-checkconf %s
 
-    - name: Copy named.conf.local to remote
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/named.conf.local"
-        dest: /etc/bind/named.conf.local
-        owner: "{{ bind_stat.stat.uid }}"
-        group: "{{ bind_stat.stat.gid }}"
-        mode: "{{ bind_stat.stat.mode }}"
-        backup: true
-        validate: named-checkconf %s
+      - name: Copy named.conf.options to remote
+        ansible.builtin.copy:
+          src: "{{ playbook_dir }}/named.conf.options"
+          dest: /etc/bind/named.conf.options
+          owner: "{{ bind_stat.uid }}"
+          group: "{{ bind_stat.gid }}"
+          mode: "{{ bind_stat.mode }}"
+          backup: true
+          validate: named-checkconf %s
+
+      - name: Create zones sub-dir for /etc/bind
+        ansible.builtin.file:
+          path: /etc/bind/zones
+          state: directory
+          owner: "{{ bind_stat.uid }}"
+          group: "{{ bind_stat.gid }}"
+          mode: "{{ bind_stat.mode }}"
+
+      - name: Copy db.lst.lan to remote
+        ansible.builtin.copy:
+          src: "{{ playbook_dir }}/db.lst.lan"
+          dest: /etc/bind/zones/db.lst.lan  
+          owner: "{{ bind_stat.uid }}"
+          group: "{{ bind_stat.gid }}"
+          mode: "{{ bind_stat.mode }}"
+          backup: true
+          validate: named-checkzone lst.lan %s
+        when: inventory_hostname == 'lst1'
+        notify: Restart networking service
+
+      - name: Restart bind9 service
+        ansible.builtin.service:
+          name: bind9
+          state: restarted
+        when: inventory_hostname == 'lst1'
+
+    - tags: dhcp_config
       when: inventory_hostname == 'lst1'
+      block:
+      - name: Get /etc/dhcp stat
+        ansible.builtin.include_tasks: ../tasks/stat.yaml
+        vars:
+          dir_path: /etc/dhcp
+          dir_stat: dhcp_stat
 
-    - name: Copy named.conf.options to remote
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/named.conf.options"
-        dest: /etc/bind/named.conf.options
-        owner: "{{ bind_stat.stat.uid }}"
-        group: "{{ bind_stat.stat.gid }}"
-        mode: "{{ bind_stat.stat.mode }}"
-        backup: true
-        validate: named-checkconf %s
-      when: inventory_hostname == 'lst1'
+      - name: Copy the new dhcp.conf to remote
+        ansible.builtin.copy:
+          src: "{{ playbook_dir }}/dhcpd.conf"
+          dest: /etc/dhcp/dhcpd.conf
+          owner: "{{ dhcp_stat.uid }}"
+          group: "{{ dhcp_stat.gid }}"
+          mode: "{{ dhcp_stat.mode }}"
+          backup: true
+        notify: Restart isc-dhcp-server service
 
-    - name: Create zones sub-dir for /etc/bind
-      ansible.builtin.file:
-        path: /etc/bind/zones
-        state: directory
-        owner: "{{ bind_stat.stat.uid }}"
-        group: "{{ bind_stat.stat.gid }}"
-        mode: "{{ bind_stat.stat.mode }}"
-      when: inventory_hostname == 'lst1'
+    - tags: set_dns_host
+      block:
+      - name: Restrict included network configuration files
+        ansible.builtin.lineinfile:
+          path: /etc/network/interfaces
+          regexp: '^source /etc/network/interfaces\.d/'
+          line: 'source /etc/network/interfaces.d/*.network'
+          backup: true
 
-    - name: Copy db.lst.lan to remote
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/db.lst.lan"
-        dest: /etc/bind/zones/db.lst.lan  
-        owner: "{{ bind_stat.stat.uid }}"
-        group: "{{ bind_stat.stat.gid }}"
-        mode: "{{ bind_stat.stat.mode }}"
-        backup: true
-        validate: named-checkzone lst.lan %s
-      when: inventory_hostname == 'lst1'
-      notify: Restart networking service
-
-    - name: Restart bind9 service
-      ansible.builtin.service:
-        name: bind9
-        state: restarted
-      when: inventory_hostname == 'lst1'
-
-    - name: Restrict included network configuration files
-      ansible.builtin.lineinfile:
-        path: /etc/network/interfaces
-        regexp: '^source /etc/network/interfaces\.d/'
-        line: 'source /etc/network/interfaces.d/*.network'
-        backup: true
-
-    - name: Update dns-nameservers in /etc/network/interfaces.d/enp1s0.network
-      ansible.builtin.replace:
-        path: /etc/network/interfaces.d/enp1s0.network
-        regexp: '([ \t]*dns-nameservers)\s+.*$'
-        replace: '\1 192.168.122.201'
-        backup: true
-      notify: Restart networking service
+      - name: Update dns-nameservers in /etc/network/interfaces.d/enp1s0.network
+        ansible.builtin.replace:
+          path: /etc/network/interfaces.d/enp1s0.network
+          regexp: '([ \t]*dns-nameservers)\s+.*$'
+          replace: '\1 192.168.122.201'
+          backup: true
+        notify: Restart networking service
 
   handlers:
     - name: Restart networking service

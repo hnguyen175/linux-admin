@@ -1,0 +1,32 @@
+{
+    "[yaml]": {
+        "editor.folding": true,
+        "editor.foldingStrategy": "indentation"
+    },
+
+    "vim.normalModeKeyBindingsNonRecursive": [
+        {
+            "before": ["z", "j"],
+            "commands": ["editor.gotoNextFold"]
+        },
+        {
+            "before": ["z", "k"],
+            "commands": ["editor.gotoPreviousFold"]
+        },
+        {
+            "before": ["z", "h"],
+            "commands": ["editor.gotoParentFold"]
+        },
+        {
+            "before": [
+                "z",
+                "t"
+            ],
+            "commands": [
+                "workbench.action.toggleSidebarVisibility"
+            ]
+        }
+    ],
+    "vim.debug.loggingLevel": "debug",
+    "editor.defaultFoldingRangeProvider": "vscodevim.vim",
+}
