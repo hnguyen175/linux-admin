@@ -5,7 +5,7 @@
 $TTL 1D
 
 @ IN SOA lst1.lst.lan. admin.lst.lan. (
-  26120201 ; Serial
+  26120301 ; Serial
   1D ; Refresh
   1D ; Retry
   28D ; Expire
@@ -20,5 +20,5 @@ lst1  IN A  192.168.122.201
 lst2  IN A  192.168.122.202
 
 ;hosts
-www IN  A   129.168.122.202
+www IN  A   192.168.122.202
 db  IN  CNAME www
