@@ -1,0 +1,13 @@
+---
+- name: Gather installed packages
+  ansible.builtin.package_facts:
+    manager: auto
+
+- name: Verify installed packages
+  ansible.builtin.debug:
+    msg: >-
+      {{ item }} is
+      {{ 'installed' if item in ansible_facts.packages
+         else 'NOT installed' }}
+      on {{ inventory_hostname }}
+  loop: "{{ packages_to_verify }}"
