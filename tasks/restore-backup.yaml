@@ -1,0 +1,31 @@
+- name: Find available backups
+  ansible.builtin.find:
+    paths: "{{ file_path | dirname }}"
+    patterns: "{{ file_path | basename }}.*~"
+    file_type: file
+  register: backup_files
+
+- name: Ensure backup exists
+  ansible.builtin.assert:
+    that:
+      - backup_files.matched > 0
+    fail_msg: "No backups found for {{ file_path }}"
+
+- name: Identify latest backup
+  ansible.builtin.set_fact:
+    latest_backup: >-
+      {{ (backup_files.files |
+          sort(attribute='mtime', reverse=true) |
+          first).path }}
+
+- name: Restore latest backup
+  ansible.builtin.copy:
+    src: "{{ latest_backup }}"
+    dest: "{{ file_path }}"
+    remote_src: true
+    mode: preserve
+
+- name: Remove backup files after restoration
+  ansible.builtin.file:
+    path: "{{ latest_backup }}"
+    state: absent

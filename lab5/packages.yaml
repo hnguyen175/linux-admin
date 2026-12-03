@@ -1,5 +1,4 @@
 packages_lst1:
-  - isc-dhcp-server
   - bind9
   - bind9utils
   - bind9-doc
@@ -8,3 +7,9 @@ packages_lst1:
 packages_lst2:
   - apache2
   - ufw
+
+packages_topurge_lst2:
+  - ufw
+
+packages_topurge_lst1:
+  - bind9

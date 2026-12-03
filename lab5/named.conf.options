@@ -10,4 +10,5 @@ options {
         listen-on {192.168.122.201; 127.0.0.1;};
         allow-transfer {none;};
         dnssec-validation auto;
+        listen-on-v6 { any; };
 };

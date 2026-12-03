@@ -10,6 +10,11 @@
     - packages.yaml
 
   tasks:
+    - name: Add additional lst-dhcp host to inventory
+      ansible.builtin.add_host:
+        name: lst-dhcp
+        groups: linux
+
     - name: Install packages on lst1
       ansible.builtin.apt:
         name: "{{ packages_lst1 }}"

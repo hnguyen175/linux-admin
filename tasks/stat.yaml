@@ -1,0 +1,9 @@
+  - name: Retrieve parent directory attributes
+    ansible.builtin.stat:
+      path: "{{ dir_path | dirname }}"
+    register: _parent_stat
+
+
+  - name: Set return stat
+    ansible.builtin.set_fact:
+      "{{ dir_stat }}": "{{ _parent_stat.stat }}"

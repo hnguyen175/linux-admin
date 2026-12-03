@@ -5,14 +5,16 @@
 $TTL 1D
 
 @ IN SOA lst1.lst.lan. admin.lst.lan. (
-  12012601 ; Serial
-  604800 ; Refresh
-  86400 ; Retry
-  2419200 ; Expire
-  604800 ) ; Negative Cache TTL
+  26120201 ; Serial
+  1D ; Refresh
+  1D ; Retry
+  28D ; Expire
+  1D ) ; Negative Cache TTL
 ;
 ; NS server
-@ IN  NS  ns1.lst.lan.
+
+@ IN  NS  lst1.lst.lan.
+
 ; Custom DNS Records
 lst1  IN A  192.168.122.201
 lst2  IN A  192.168.122.202
