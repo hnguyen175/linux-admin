@@ -96,5 +96,6 @@
 
       - name: Refresh enp1s0 network interface
         ansible.builtin.command: networkctl renew enp1s0
-        when: inventory_hostname == 'lst-dhcp'
+        delegate_to: lst-dhcp
+        when: inventory_hostname == 'lst1'
         listen: Refresh DNS

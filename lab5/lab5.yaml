@@ -1,6 +1,6 @@
 ---
 - name: Lab 5
-  hosts: lsts_static
+  hosts: lsts
   gather_facts: false
 
   vars_files:
@@ -137,9 +137,12 @@
           group: "{{ dhcp_stat.gid }}"
           mode: "{{ dhcp_stat.mode }}"
           backup: true
-        notify: Restart isc-dhcp-server service
+        notify:
+        - Restart isc-dhcp-server service
+        - Refresh network interface
 
     - tags: set_dns_host
+      when: inventory_hostname != 'lst-dhcp'
       block:
       - name: Restrict included network configuration files
         ansible.builtin.lineinfile:
@@ -167,3 +170,9 @@
         name: isc-dhcp-server
         state: restarted
       when: inventory_hostname == 'lst1'
+
+    - name: Refresh enp1s0 network interface
+      ansible.builtin.command: networkctl renew enp1s0
+      when: inventory_hostname == 'lst1'
+      delegate_to: lst-dhcp
+      listen: Refresh network interface
