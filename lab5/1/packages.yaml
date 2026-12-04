@@ -5,7 +5,6 @@ packages_lst1:
   - dnsutils
 
 packages_lst2:
-  - apache2
   - ufw
 
 packages_topurge_lst2:

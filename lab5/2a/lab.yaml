@@ -1,0 +1,65 @@
+---
+- name: Lab 5 - Part 2
+  hosts: lsts
+  gather_facts: false
+
+  vars_files:
+    - packages.yaml
+
+  tasks:
+    - tags: pkg_lst2
+      when: inventory_hostname == 'lst2'
+      block:
+      - name: Install packages on lst2
+        ansible.builtin.apt:
+          name: "{{ packages_lst2 }}"
+          update_cache: true
+          state: present
+
+      - name: Allow HTTP & HTTPS traffic
+        community.general.ufw:
+          rule: allow
+          port: "{{ item }}"
+          proto: tcp
+          log: true
+        loop:
+          - 80
+          - 443
+
+      - name: Get /var/www/html/ stat
+        ansible.builtin.include_tasks: ../../tasks/stat.yaml
+        vars:
+          dir_path: /var/www/html/
+          dir_stat: apache_stat
+
+      # - name: Create /etc/apache2/sites-available/virtual-lst-host.conf
+      #   ansible.builtin.copy:
+      #     src: virtual-lst-host.conf
+      #     dest: /etc/apache2/sites-available/virtual-lst-host.conf
+      #     owner: "{{ apache_stat.uid }}"
+      #     group: "{{ apache_stat.gid }}"
+      #     mode: "{{ apache_stat.mode }}"
+
+      # - name: Create /srv/www/lst.lan directory
+      #   ansible.builtin.file:
+      #     path: /srv/www/lst.lan
+      #     state: directory
+      #     owner: "www-data"
+      #     group: "{{ apache_stat.gid }}"
+      #     mode: "{{ apache_stat.mode }}"
+
+      - name: update /var/www/html/index.html
+        ansible.builtin.copy:
+          src: index.html
+          dest: /var/www/html/index.html
+          owner: "{{ apache_stat.uid }}"
+          group: "{{ apache_stat.gid }}"
+          mode: "{{ apache_stat.mode }}"
+
+      # - name: Grant user rwx on /srv/www/lst.lan
+      #   ansible.posix.acl:
+      #     path: /srv/www/lst.lan
+      #     entity: "{{ ansible_user }}"
+      #     etype: user
+      #     permissions: rwx
+      #     state: present
