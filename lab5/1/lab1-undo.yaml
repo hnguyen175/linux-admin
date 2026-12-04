@@ -58,7 +58,7 @@
     - tags: verify_installed
       block:
       - name: Gather installed packages
-        ansible.builtin.include_tasks: ../tasks/verify_packages.yaml
+        ansible.builtin.include_tasks: ../../tasks/verify_packages.yaml
         vars:
           packages_to_verify: "{{ packages_lst1 if inventory_hostname == 'lst1' else packages_lst2 }}"
 
@@ -66,13 +66,13 @@
       notify: Refresh DNS
       block:
       - name: Restore /etc/dhcp/dhcpd.conf from backup
-        include_tasks: ../tasks/restore-backup.yaml
+        include_tasks: ../../tasks/restore-backup.yaml
         vars:
           file_path: /etc/dhcp/dhcpd.conf
         when: inventory_hostname == 'lst1'
 
       - name: Restore /etc/network/interfaces.d/enp1s0.network from backup
-        include_tasks: ../tasks/restore-backup.yaml
+        include_tasks: ../../tasks/restore-backup.yaml
         vars:
           file_path: /etc/network/interfaces.d/enp1s0.network
         when: inventory_hostname != 'lst-dhcp'
