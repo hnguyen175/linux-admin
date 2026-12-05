@@ -2,3 +2,5 @@ packages_common:
   - resolvconf
   - curl
   - ripgrep
+  - tmux
+  - lynx

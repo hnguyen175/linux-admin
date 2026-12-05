@@ -1,0 +1,31 @@
+---
+- name: Lab 5 - Part 2b
+  hosts: lsts
+  gather_facts: false
+
+  vars_files:
+    - packages.yaml
+
+  tasks:
+    - tags: pkg_lst2
+      when: inventory_hostname == 'lst2'
+      block:
+      - name: Install packages on lst2
+        ansible.builtin.apt:
+          name: "{{ packages_lst2 }}"
+          update_cache: true
+          state: present
+
+      - name: Get /var/www/html stat
+        ansible.builtin.include_tasks: ../../tasks/stat.yaml
+        vars:
+          dir_path: /var/www/html/
+          dir_stat: apache_stat
+
+      - name: copy test.php to /var/www/html
+        ansible.builtin.copy:
+          src: test.php
+          dest: /var/www/html/test.php
+          owner: "{{ apache_stat.uid }}"
+          group: "{{ apache_stat.gid }}"
+          mode: "{{ apache_stat.mode }}"

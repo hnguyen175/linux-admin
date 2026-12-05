@@ -1,0 +1,20 @@
+---
+- name : Lab 5 - Part 3 Undo
+  hosts: lst2
+  gather_facts: false
+
+  tasks:
+    - tags: pkg_lst2
+      block:
+      - name: Remove packages on lst2
+        ansible.builtin.apt:
+          name: nginx
+          state: absent 
+          purge: true
+
+    - tags: remove_index
+      block:
+      - name: Remove index.html from /var/www/html
+        ansible.builtin.file:
+          path: /var/www/html/index.html
+          state: absent

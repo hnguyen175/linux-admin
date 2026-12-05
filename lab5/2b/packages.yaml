@@ -1,0 +1,5 @@
+packages_lst2:
+  - libapache2-mod-php
+
+packages_topurge_lst2:
+  - libapache2-mod-php

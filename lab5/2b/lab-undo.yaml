@@ -1,0 +1,23 @@
+---
+- name : Lab 5 - Part 2 Undo
+  hosts: lsts
+  gather_facts: false
+
+  vars_files:
+    - packages.yaml
+
+  tasks:
+    - tags: pkg_lst2
+      when: inventory_hostname == 'lst2'
+      block:
+      - name: Remove packages on lst2
+        ansible.builtin.apt:
+          name: "{{ packages_lst2 }}"
+          state: absent 
+          purge: true
+
+      - name: purge packages on lst2
+        ansible.builtin.apt:
+          name: "{{ packages_topurge_lst2 }}"
+          state: absent 
+          purge: true

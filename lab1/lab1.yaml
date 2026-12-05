@@ -1,6 +1,6 @@
 ---
 - name: Setting up devices
-  hosts: linux,local
+  hosts: linux
   become: true
   gather_facts: false
 
