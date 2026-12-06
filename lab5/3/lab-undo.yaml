@@ -12,9 +12,38 @@
           state: absent 
           purge: true
 
-    - tags: remove_index
+
+    - tags: update_index
       block:
-      - name: Remove index.html from /var/www/html
+      - name: Remove the /var/www/html/index.nginx-debian.html file to remove user name
         ansible.builtin.file:
-          path: /var/www/html/index.html
-          state: absent
+          - path: /var/www/html/index.nginx-debian.html
+          - state: absent
+
+      - name: Get /var/www/html/ stat
+        ansible.builtin.include_tasks: ../../tasks/stat.yaml
+        vars:
+          dir_path: /var/www/html/
+          dir_stat: apache_stat
+
+      - name: Restore the /var/www/html/index.html
+        ansible.builtin.copy:
+          src: ../2a/index.html
+          dest: /var/www/html/index.html
+          owner: "{{ apache_stat.uid }}"
+          group: "{{ apache_stat.gid }}"
+          mode: "{{ apache_stat.mode }}"
+          remote_src: true
+
+
+    - tags: enable_apache
+      block:
+      - name: Enable apache2 service on lst2
+        ansible.builtin.service:
+          name: apache2
+          enabled: true
+
+      - name: Start apache2 service on lst2
+        ansible.builtin.service:
+          name: apache2
+          state: started

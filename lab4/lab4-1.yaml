@@ -2,7 +2,7 @@
 # sudo journalctl -k -n 0 -f -g '\[UFW (ALLOW|BLOCK)\].*DPT=4222([[:space:]]|$)'
 ---
 - name: Install packages for lab 4
-  hosts: linux
+  hosts: lsts
   become: true
   gather_facts: false
 
@@ -10,11 +10,6 @@
     - packages.yaml
 
   tasks:
-    - name: Add additional lst-dhcp host to inventory
-      ansible.builtin.add_host:
-        name: lst-dhcp
-        groups: linux
-
     - name: Install packages on lst1
       ansible.builtin.apt:
         name: "{{ packages_lst1 }}"

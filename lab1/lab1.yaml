@@ -14,51 +14,51 @@
         update_cache: true
         state: present
 
-    - name: Get the network directory stat
-      ansible.builtin.include_tasks: ../tasks/stat.yaml
-      vars:
-        dir_path: /etc/network/interfaces.d
-        dir_stat: network_stat
+    # - name: Get the network directory stat
+    #   ansible.builtin.include_tasks: ../tasks/stat.yaml
+    #   vars:
+    #     dir_path: /etc/network/interfaces.d
+    #     dir_stat: network_stat
 
-    - name: Setup network interfaces on lst1
-      ansible.builtin.copy:
-        src: enp1s0.network.lst1
-        dest: /etc/network/interfaces.d/enp1s0.network
-        mode: "{{ network_stat.mode }}"
-        owner: "{{ network_stat.uid }}"
-        group: "{{ network_stat.gid }}"
-      when: inventory_hostname == 'lst1'
-      notify: Reboot server
+    # - name: Setup network interfaces on lst1
+    #   ansible.builtin.copy:
+    #     src: enp1s0.network.lst1
+    #     dest: /etc/network/interfaces.d/enp1s0.network
+    #     mode: "{{ network_stat.mode }}"
+    #     owner: "{{ network_stat.uid }}"
+    #     group: "{{ network_stat.gid }}"
+    #   when: inventory_hostname == 'lst1'
+    #   notify: Reboot server
 
-    - name: Setup network interfaces on lst2
-      ansible.builtin.copy:
-        src: enp1s0.network.lst2
-        dest: /etc/network/interfaces.d/enp1s0.network
-        mode: "{{ network_stat.mode }}"
-        owner: "{{ network_stat.uid }}"
-        group: "{{ network_stat.gid }}"
-      when: inventory_hostname == 'lst2'
-      notify: Reboot server
+    # - name: Setup network interfaces on lst2
+    #   ansible.builtin.copy:
+    #     src: enp1s0.network.lst2
+    #     dest: /etc/network/interfaces.d/enp1s0.network
+    #     mode: "{{ network_stat.mode }}"
+    #     owner: "{{ network_stat.uid }}"
+    #     group: "{{ network_stat.gid }}"
+    #   when: inventory_hostname == 'lst2'
+    #   notify: Reboot server
 
-    - name: Setup network interfaces on localhost
-      ansible.builtin.copy:
-        src: enp1s0.network.localhost
-        dest: /etc/network/interfaces.d/enp1s0.network
-        mode: "{{ network_stat.mode }}"
-        owner: "{{ network_stat.uid }}"
-        group: "{{ network_stat.gid }}"
-      when: inventory_hostname == 'localhost'
-      notify: Reboot server
+    # - name: Setup network interfaces on localhost
+    #   ansible.builtin.copy:
+    #     src: enp1s0.network.localhost
+    #     dest: /etc/network/interfaces.d/enp1s0.network
+    #     mode: "{{ network_stat.mode }}"
+    #     owner: "{{ network_stat.uid }}"
+    #     group: "{{ network_stat.gid }}"
+    #   when: inventory_hostname == 'localhost'
+    #   notify: Reboot server
 
-    - name: Update network/interfaces file
-      ansible.builtin.copy:
-        src: interfaces.conf
-        dest: /etc/network/interfaces
-        mode: "{{ network_stat.mode }}"
-        owner: "{{ network_stat.uid }}"
-        group: "{{ network_stat.gid }}"
-        backup: true
-      notify: Reboot server
+    # - name: Update network/interfaces file
+    #   ansible.builtin.copy:
+    #     src: interfaces.conf
+    #     dest: /etc/network/interfaces
+    #     mode: "{{ network_stat.mode }}"
+    #     owner: "{{ network_stat.uid }}"
+    #     group: "{{ network_stat.gid }}"
+    #     backup: true
+    #   notify: Reboot server
 
   handlers:
     - name: Reboot server

@@ -27,8 +27,14 @@
     - tags: update_index
       block:
       - name: Update the /var/www/html/index.nginx-debian.html file to include user name
-        ansible.builtin.lineinfile:
+        ansible.builtin.replace:
           path: /var/www/html/index.nginx-debian.html
-          regexp: 'Welcome to nginx!'
-          line: 'Welcome to nginx! - Hieu'
-          backup: true
+          regexp: 'Welcome to nginx![^<]*'
+          replace: 'Welcome to nginx! - Hieu'
+
+    - tags: remove_index
+      block:
+      - name: Remove index.html from /var/www/html
+        ansible.builtin.file:
+          path: /var/www/html/index.html
+          state: absent
