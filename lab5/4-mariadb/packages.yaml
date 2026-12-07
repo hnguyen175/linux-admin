@@ -1,0 +1,6 @@
+- mariadb_pkg:
+  - mariadb-server
+  - python3-pymysql
+
+- mariadb_client_pkg:
+  - mariadb-client

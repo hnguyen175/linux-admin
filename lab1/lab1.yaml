@@ -60,6 +60,12 @@
     #     backup: true
     #   notify: Reboot server
 
+    - tags: mariadb_plugin
+      when: inventory_hostname == 'localhost'
+      block:
+        - name: Install MariaDB plugin
+          ansible.builtin.command: ansible-galaxy collection install community.mysql
+
   handlers:
     - name: Reboot server
       ansible.builtin.reboot:

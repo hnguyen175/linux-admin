@@ -1,0 +1,149 @@
+---
+- name: Install MariaDB & Configure Database
+  hosts: lst2, lst-dhcp
+  gather_facts: false
+
+  vars:
+    root_passwd: "{{ lookup ('ansible.builtin.env', 'MARIADB_ROOT_PASSWORD', default=undef()) }}"
+
+  vars_files:
+    - packages.yaml
+
+  tasks:
+    - tags: install_mariadb
+      when: inventory_hostname == 'lst2'
+      block:
+      - name: Install packages on lst2
+        ansible.builtin.apt:
+          name: "{{ mariadb_pkg }}"
+          update_cache: true
+          state: present
+
+      - name: Start mariadb service on lst2
+        ansible.builtin.service:
+          name: mariadb
+          state: started
+
+    - tags: mariadb_password
+      when: inventory_hostname == 'lst2'
+      block:
+      - name: Set root password for MariaDB
+        ansible.builtin.mysql_query:
+          login_unix_socket: /var/run/mysqld/mysqld.sock
+          query: "SET PASSWORD FOR 'root'@'localhost' = PASSWORD(%s);"
+          positional_args:
+            - "{{ root_passwd }}"
+
+    - tags: remove_anonymous_user
+      when: inventory_hostname == 'lst2'
+      block:
+      - name: Remove anonymous user
+        ansible.builtin.mysql_user:
+          login_unix_socket: /var/run/mysqld/mysqld.sock
+          name: ''
+          host_all: true
+          state: absent
+
+    - tags: remove_test_db
+      when: inventory_hostname == 'lst2'
+      block:
+      - name: Remove test DB
+        ansible.builtin.mysql_db:
+          login_unix_socket: /var/run/mysqld/mysqld.sock
+          name: test
+          state: absent
+
+      - name: Remove test DB privilieges
+        ansible.builtin.mysql_query:
+          login_unix_socket: /var/run/mysqld/mysqld.sock
+          query: |
+            DELETE FROM mysql.db WHERE Db='test' OR Db='test\\_%';
+            FLUSH PRIVILEGES;
+
+    - tags: create_db
+      when: inventory_hostname == 'lst2'
+      block:
+      - name: Create new database
+        ansible.builtin.mysql_db:
+          login_unix_socket: /var/run/mysqld/mysqld.sock
+          name: db_emp
+          state: present
+
+      - name: Create new table in db_emp
+        ansible.builtin.mysql_query:
+          login_unix_socket: /var/run/mysqld/mysqld.sock
+          query: |
+            CREATE TABLE db_emp.employees (
+              empid int unsigned not null primary key AUTO_INCREMENT,
+              emp_name VARCHAR(50) NOT NULL
+            );
+
+    - tags: insert_data
+      when: inventory_hostname == 'lst2'
+      block:
+      - name: Insert data into employees table
+        ansible.builtin.mysql_query:
+          login_unix_socket: /var/run/mysqld/mysqld.sock
+          query: |
+            INSERT INTO db_emp.employees (emp_name) VALUES ('Bobby'), ('Brett'), ('Sally');
+
+    - tags: add_ufw_profile
+      when: inventory_hostname == 'lst2'
+      block:
+      - name: Get folder's stat
+        ansible.builtin.include_tasks: ../../tasks/stat.yaml
+        vars:
+          dir_path: /etc/ufw/applications.d/
+          dir_stat: ufw_stat
+      - name: add ufw profile for mariadb
+        ansible.builtin.copy:
+          dest: /etc/ufw/applications.d/mariadb
+          content: |
+            [MariaDB]
+            title=MariaDB
+            description=MariaDB database server
+            ports=3306/tcp
+          owner: "{{ ufw_stat.uid }}"
+          group: "{{ ufw_stat.gid }}"
+          mode: "{{ ufw_stat.mode }}"
+      - name: Allow mariadb profile in ufw
+        community.general.ufw:
+          rule: allow
+          name: mariadb
+          log: true
+
+    - tags: ssh_keygen
+      when: inventory_hostname == 'lst-dhcp'
+      block:
+      - name: Generate SSH key pair for sysadmin user on lst-dhcp
+        vars:
+          ansible_become: false
+        community.crypto.openssh_keypair:
+          path: /home/sysadmin/.ssh/lst2
+          type: ed25519
+          regenerate: never
+          comment: "from lst-dhcp to lst2"
+        register: ssh_keygen_result
+      - name: Copy pub key to lst2
+        vars:
+          ansible_become: false
+        ansible.posix.authorized_key:
+          user: sysadmin
+          state: present
+          key: "{{ ssh_keygen_result.public_key }}"
+        delegate_to: lst2
+
+    - tags: install_mariadb_client
+      when: inventory_hostname == 'lst-dhcp'
+      block:
+      - name: Install mariadb client on lst-dhcp
+        ansible.builtin.apt:
+          name: "{{ mariadb_client_pkg }}"
+          update_cache: true
+          state: present
+
+      - name: Create SSH tunnel to lst2 for mariadb client
+        vars:
+          ansible_become: false
+        ansible.builtin.shell: |
+          ssh -f -N -L 3306:localhost:3306 sysadmin@lst2 -p 4333
