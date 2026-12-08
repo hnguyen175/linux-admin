@@ -167,4 +167,4 @@
         vars:
           ansible_become: false
         ansible.builtin.shell: |
-          ssh -f -N -L 3306:localhost:3306 sysadmin@lst2 -p 4333
+          ssh -f -N -L 3306:localhost:3306 -p 4333 -o StrictHostKeyChecking=accept-new sysadmin@lst2
