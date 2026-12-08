@@ -8,11 +8,13 @@
     - packages.yaml
 
   tasks:
-    - name: Install common packages
-      ansible.builtin.apt:
-        name: "{{ packages_common }}"
-        update_cache: true
-        state: present
+    - tags: pkg_common
+      block:
+      - name: Install common packages
+        ansible.builtin.apt:
+          name: "{{ packages_common }}"
+          update_cache: true
+          state: present
 
     # - name: Get the network directory stat
     #   ansible.builtin.include_tasks: ../tasks/stat.yaml
@@ -63,10 +65,31 @@
     - tags: mariadb_plugin
       when: inventory_hostname == 'localhost'
       block:
-        - name: Install MariaDB plugin
+        - name: Install ansible MariaDB plugin
           ansible.builtin.command: ansible-galaxy collection install community.mysql
 
-  handlers:
-    - name: Reboot server
-      ansible.builtin.reboot:
-        reboot_timeout: 120
+    - tags: customize_bashrc
+      block:
+        - name: add histappend to /home/sysadmin/.bashrc
+          ansible.builtin.lineinfile:
+            path: /home/sysadmin/.bashrc
+            regexp: "^shopt -s histappend"
+            line: shopt -s histappend
+            insertbefore: EOF
+        - name: Force save & load PROMPT_COMMAND to /home/sysadmin/.bashrc
+          ansible.builtin.lineinfile:
+            path: /home/sysadmin/.bashrc
+            regexp: "^PROMPT_COMMAND='history -a; history -n'"
+            line: PROMPT_COMMAND='history -a; history -n'
+            insertbefore: EOF
+        - name: add direnv hook to /home/sysadmin/.bashrc
+          ansible.builtin.lineinfile:
+            path: /home/sysadmin/.bashrc
+            regexp: "^eval \"\\$(direnv hook bash)\""
+            line: eval "$(direnv hook bash)"
+            insertbefore: EOF
+
+  # handlers:
+  #   - name: Reboot server
+  #     ansible.builtin.reboot:
+  #       reboot_timeout: 120

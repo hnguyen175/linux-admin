@@ -56,9 +56,9 @@
       - name: Remove test DB privilieges
         ansible.builtin.mysql_query:
           login_unix_socket: /var/run/mysqld/mysqld.sock
-          query: |
-            DELETE FROM mysql.db WHERE Db='test' OR Db='test\\_%';
-            FLUSH PRIVILEGES;
+          query:
+            - DELETE FROM mysql.db WHERE Db='test' OR Db='test\\_%';
+            - FLUSH PRIVILEGES;
 
     - tags: create_db
       when: inventory_hostname == 'lst2'
@@ -132,6 +132,27 @@
           state: present
           key: "{{ ssh_keygen_result.public_key }}"
         delegate_to: lst2
+
+      - name: Get .ssh folder's stat
+        ansible.builtin.include_tasks: ../../tasks/stat.yaml
+        vars:
+          dir_path: /home/sysadmin/.ssh/
+          dir_stat: ssh_stat
+
+      - name: Add lst2 to lst-dhcp's config file
+        vars:
+          ansible_become: false
+        ansible.builtin.copy:
+          dest: /home/sysadmin/.ssh/config
+          content: |
+            Host lst2
+              HostName lst2
+              User sysadmin
+              Port 4333
+              IdentityFile /home/sysadmin/.ssh/lst2
+          owner: "{{ ssh_stat.uid }}"
+          group: "{{ ssh_stat.gid }}"
+          mode: "{{ ssh_stat.mode }}"
 
     - tags: install_mariadb_client
       when: inventory_hostname == 'lst-dhcp'

@@ -4,3 +4,4 @@ packages_common:
   - ripgrep
   - tmux
   - lynx
+  - direnv
