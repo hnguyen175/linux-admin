@@ -5,7 +5,7 @@ export LC_ALL=C
 
 # Store the base command and VM names in Bash arrays.
 virsh_cmd=(virsh -c qemu:///system)
-vms=(jump lst1 lst2)
+vms=(jump lst1 lst2 lst-dhcp)
 
 # $1 is the first argument. Use "lab" if no argument is provided.
 label="${1:-lab}"
