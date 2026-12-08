@@ -2,10 +2,13 @@
 - name: Setting up devices
   hosts: linux
   become: true
-  gather_facts: false
+  gather_facts: true
 
   vars_files:
     - packages.yaml
+
+  vars:
+    bash_user: "{{ 'hn' if inventory_hostname == 'localhost' and ansible_facts['distribution'] == 'Debian' else 'sysadmin' }}"
 
   tasks:
     - tags: pkg_common
@@ -62,6 +65,14 @@
     #     backup: true
     #   notify: Reboot server
 
+    - tags: Get running HOME stat
+      block:
+        - name: Get the running HOME stat
+          ansible.builtin.include_tasks: ../tasks/stat.yaml
+          vars:
+            dir_path: "/home/{{ bash_user }}"
+            dir_stat: home_stat
+
     - tags: mariadb_plugin
       when: inventory_hostname == 'localhost'
       block:
@@ -70,24 +81,62 @@
 
     - tags: customize_bashrc
       block:
-        - name: add histappend to /home/sysadmin/.bashrc
+        - name: add histappend to /home/{{ bash_user }}/.bashrc
           ansible.builtin.lineinfile:
-            path: /home/sysadmin/.bashrc
+            path: "/home/{{ bash_user }}/.bashrc"
             regexp: "^shopt -s histappend"
             line: shopt -s histappend
-            insertbefore: EOF
-        - name: Force save & load PROMPT_COMMAND to /home/sysadmin/.bashrc
+            insertafter: EOF
+        - name: Force save & load PROMPT_COMMAND to /home/{{ bash_user }}/.bashrc
           ansible.builtin.lineinfile:
-            path: /home/sysadmin/.bashrc
+            path: "/home/{{ bash_user }}/.bashrc"
             regexp: "^PROMPT_COMMAND='history -a; history -n'"
             line: PROMPT_COMMAND='history -a; history -n'
-            insertbefore: EOF
-        - name: add direnv hook to /home/sysadmin/.bashrc
+            insertafter: EOF
+        - name: add direnv hook to /home/{{ bash_user }}/.bashrc
           ansible.builtin.lineinfile:
-            path: /home/sysadmin/.bashrc
+            path: "/home/{{ bash_user }}/.bashrc"
             regexp: "^eval \"\\$(direnv hook bash)\""
             line: eval "$(direnv hook bash)"
-            insertbefore: EOF
+            insertafter: EOF
+        - name: Set vi-mode in bash
+          ansible.builtin.lineinfile:
+            path: "/home/{{ bash_user }}/.bashrc"
+            regexp: "^shopt -os vi"
+            line: shopt -os vi
+            insertafter: EOF
+        - name: Remove set -o vi
+          ansible.builtin.lineinfile:
+            path: "/home/{{ bash_user }}/.bashrc"
+            regexp: "^set -o vi"
+            state: absent
+        - name: Disable progcomp
+          ansible.builtin.lineinfile:
+            path: "/home/{{ bash_user }}/.bashrc"
+            regexp: '^shopt \-u progcomp$'
+            line: shopt -u progcomp
+            insertafter: EOF
+
+    - tags: Git retrieve tmux-resurrect
+      block:
+        - name: Retrieve tmux-resurrect
+          ansible.builtin.git:
+            repo: https://github.com/tmux-plugins/tmux-resurrect.git
+            dest: "/home/{{ bash_user }}/.tmux/plugins/tmux-resurrect"
+            update: false
+        - name: Config tmux.conf
+          ansible.builtin.blockinfile:
+            path: "/home/{{ bash_user }}/.tmux.conf"
+            content: |
+              # List of plugins
+              set -g mouse on
+              set -g @resurrect-capture-pane-contents 'on'
+              run-shell ~/.tmux/plugins/tmux-resurrect/resurrect.tmux
+            owner: "{{ home_stat.uid }}"
+            group: "{{ home_stat.gid }}"
+            mode: "{{ home_stat.mode }}"
+            create: true
+
 
   # handlers:
   #   - name: Reboot server

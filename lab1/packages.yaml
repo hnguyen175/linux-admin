@@ -5,3 +5,4 @@ packages_common:
   - tmux
   - lynx
   - direnv
+  - git
