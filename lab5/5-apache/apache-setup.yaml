@@ -1,0 +1,77 @@
+---
+- name: Continue to setup apache
+  hosts: lst2
+  become: yes
+  gather_facts: false
+
+  tasks:
+    - tags: enable_apache
+      block:
+      - name: Stop nginx
+        ansible.builtin.service:
+          name: nginx
+          state: stopped
+          enabled: false
+
+      - name: Enable and start Apache
+        ansible.builtin.service:
+          name: apache2
+          state: started
+          enabled: true
+
+    - tags: add_config
+      block:
+        - name: Get /etc/apache2/sites-available/000-default.conf stat
+          ansible.builtin.include_tasks: ../../tasks/stat.yaml
+          vars:
+            dir_path: /etc/apache2/sites-available/000-default.conf
+            dir_stat: apache_conf_stat
+        - name: add virtual-lst-host.conf to sites-available
+          ansible.builtin.copy:
+            src: virtual-lst-host.conf
+            dest: /etc/apache2/sites-available/virtual-lst-host.conf
+            owner: "{{ apache_conf_stat.uid }}"
+            group: "{{ apache_conf_stat.gid }}"
+            mode: "{{ apache_conf_stat.mode }}"
+
+    - tags: seed_content
+      block:
+        - name: Create document root for lst.lan
+          ansible.builtin.file:
+            path: /srv/www/lst.lan
+            state: directory
+            owner: "www-data"
+            group: "root"
+            mode: "0755"
+
+        - name: Tack on permission for sysadmin
+          ansible.posix.acl:
+              path: /srv/www/lst.lan
+              entity: sysadmin
+              etype: user
+              permissions: rwx
+              default: true
+              state: present
+
+        - name: Add content to index.html
+          ansible.builtin.blockinfile:
+            path: /srv/www/lst.lan/index.html
+            owner: "www-data"
+            group: "root"
+            mode: "0644"
+            create: true
+            block: |
+              <html>
+                <body>
+                    <h1>Welcome to lst.lan</h1>
+                </body>
+              </html>
+
+        - name: Tack on permission for existing files in document root
+          ansible.posix.acl:
+              path: /srv/www/lst.lan
+              entity: sysadmin
+              etype: user
+              permissions: rwX
+              state: present
+              recursive: true
