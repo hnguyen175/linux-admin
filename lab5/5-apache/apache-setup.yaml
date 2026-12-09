@@ -54,18 +54,12 @@
               state: present
 
         - name: Add content to index.html
-          ansible.builtin.blockinfile:
-            path: /srv/www/lst.lan/index.html
+          ansible.builtin.copy:
+            src: index.html
+            dest: /srv/www/lst.lan/index.html
             owner: "www-data"
             group: "root"
             mode: "0644"
-            create: true
-            block: |
-              <html>
-                <body>
-                    <h1>Welcome to lst.lan</h1>
-                </body>
-              </html>
 
         - name: Tack on permission for existing files in document root
           ansible.posix.acl:
@@ -75,3 +69,32 @@
               permissions: rwX
               state: present
               recursive: true
+
+    - tags: switch_enabled_site
+      block:
+      - name: Remove enabled site for 000-default.conf
+        ansible.builtin.file:
+          path: /etc/apache2/sites-enabled/000-default.conf
+          state: absent
+      
+      - name: Enable site for virtual-lst-host.conf
+        ansible.builtin.file:
+          path: /etc/apache2/sites-enabled/virtual-lst-host.conf
+          state: link
+          src: /etc/apache2/sites-available/virtual-lst-host.conf
+
+      - name: Restart Apache to apply changes
+        ansible.builtin.service:
+          name: apache2
+          state: restarted
+
+    - tags: install_php84_mod
+      block:
+        - name: Install PHP 8.4 module for Apache
+          ansible.builtin.package:
+            name: libapache2-mod-php8.4
+            state: present
+        - name: Restart Apache to apply PHP module
+          ansible.builtin.service:
+            name: apache2
+            state: restarted
