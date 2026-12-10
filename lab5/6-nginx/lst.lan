@@ -1,0 +1,14 @@
+server {
+  listen 8181;
+  server_name lst_lan www.lst.lan;
+
+  root /srv/www/lst.lan;
+  index index.html index.htm;
+
+  location / {
+    try_files $uri $uri/ =404;
+  }
+
+  access_log  /var/log/nginx-lst.lan.access.log;
+  error_log   /var/log/nginx-lst.lan.error.log;
+}

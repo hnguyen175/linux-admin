@@ -1,0 +1,56 @@
+---
+- name: Lab 6 - add SSL for nginx
+  hosts: lst2
+  become: yes
+  gather_facts: no
+
+  tasks:
+    - tags: start_nginx
+      blocks:
+      - name: Stop & disable apache2
+        ansible.builtin.service:
+          name: apache2
+          state: stopped
+          enabled: no
+
+      - name: Start and enable nginx
+        ansible.builtin.service:
+          name: nginx
+          state: started
+          enabled: yes
+
+    - tags: generate_ssl
+      blocks:
+        - name: Create private key
+          community.crypto.openssl_privatekey:
+            type: RSA
+            size: 2048
+            path: "/etc/ssl/private/nginx-selfsigned.key"
+
+        - community.crypto.openssl_csr:
+            path: "/etc/ssl/certs/nginx-selfsigned.csr"
+            privatekey_path: "/etc/ssl/private/nginx-selfsigned.key"
+            common_name: "www.lst.lan"
+            country_name: US
+            state_or_province_name: California
+            organization_name: lst
+            organizational_unit_name: COMP643
+            email_address: admin@lst.lan
+            subject_alt_name: "DNS:www.lst.lan"
+
+        - community.crypto.x509_certificate:
+            path: "/etc/ssl/certs/nginx-selfsigned.crt"
+            privatekey_path: "/etc/ssl/private/nginx-selfsigned.key"
+            csr_path: "/etc/ssl/certs/nginx-selfsigned.csr"
+            provider: selfsigned
+            selfsigned_not_after: "+365d"
+            mode: 0644
+
+      - name: Generate self-signed SSL certificate for nginx
+        ansible.builtin.command: openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/nginx-selfsigned.key -out /etc/ssl/certs/nginx-selfsigned.crt -subj "/CN=localhost"
+
+  handlers:
+    - name: restart nginx
+      service:
+        name: nginx
+        state: restarted

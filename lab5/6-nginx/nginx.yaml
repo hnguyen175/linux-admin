@@ -1,0 +1,62 @@
+---
+- name: Lab 5 - configure nginx
+  hosts: lst2
+  become: yes
+  gather_facts: no
+
+  tasks:
+    - tags: copy_config
+      block:
+      - name: Get sites-available default stat
+        ansible.builtin.include_tasks: ../../tasks/stat.yaml
+        vars:
+          dir_path: /etc/nginx/sites-available/default
+          dir_stat: sites_available_stat
+        register: sites_available_stat
+      - name: Debug sites-available default stat
+        ansible.builtin.debug:
+          var: sites_available_stat
+      - name: Copy lst.lan nginx configuration
+        ansible.builtin.copy:
+          src: lst.lan
+          dest: /etc/nginx/sites-available/lst.lan
+          owner: "{{ sites_available_stat.uid }}"
+          group: "{{ sites_available_stat.gid }}"
+          mode: "{{ sites_available_stat.mode }}"
+
+      - tags: enable_lst_lan
+        block:
+          - name: Enable lst.lan site
+            ansible.builtin.file:
+              src: /etc/nginx/sites-available/lst.lan
+              dest: /etc/nginx/sites-enabled/lst.lan
+              state: link
+          - name: Remove default site
+            ansible.builtin.file:
+              path: /etc/nginx/sites-enabled/default
+              state: absent
+
+      - tags: update_index
+        block:
+          - name: Update nginx index
+            ansible.builtin.lineinfile:
+              path: /srv/www/lst.lan/index.html
+              regexp: '<h1>.*</h1>'
+              line: "<h1>Welcome to Hieu's nginx website lst.lan</h1>"
+
+      - tags: reload_nginx
+        block:
+          - name: Reload and start nginx
+            ansible.builtin.service:
+              name: nginx
+              state: started
+              enabled: yes
+        
+      - tags: ufw_8181
+        block:
+          - name: Allow traffic on port 8181
+            ansible.builtin.ufw:
+              rule: allow
+              port: 8181
+              proto: tcp
+              log: true
