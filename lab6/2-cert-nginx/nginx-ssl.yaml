@@ -5,22 +5,8 @@
   gather_facts: no
 
   tasks:
-    - tags: start_nginx
-      blocks:
-      - name: Stop & disable apache2
-        ansible.builtin.service:
-          name: apache2
-          state: stopped
-          enabled: no
-
-      - name: Start and enable nginx
-        ansible.builtin.service:
-          name: nginx
-          state: started
-          enabled: yes
-
     - tags: generate_ssl
-      blocks:
+      block:
         - name: Create private key
           community.crypto.openssl_privatekey:
             type: RSA
@@ -46,8 +32,55 @@
             selfsigned_not_after: "+365d"
             mode: 0644
 
-      - name: Generate self-signed SSL certificate for nginx
-        ansible.builtin.command: openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/nginx-selfsigned.key -out /etc/ssl/certs/nginx-selfsigned.crt -subj "/CN=localhost"
+    - tags: ensite_ssl
+      block:
+        - name: Remove current lst.lan
+          ansible.builtin.file:
+            path: /etc/nginx/sites-enabled/lst.lan
+            state: absent
+
+        - name: Copy ssl-lst.lan to dest
+          ansible.builtin.copy:
+            src: ssl-lst.lan
+            dest: /etc/nginx/sites-available/ssl-lst.lan
+
+        - name: Enable SSL site in nginx
+          ansible.builtin.file:
+            src: /etc/nginx/sites-available/ssl-lst.lan
+            dest: /etc/nginx/sites-enabled/ssl-lst.lan
+            state: link
+
+    - tags: update_index
+      block:
+        - name: Update index.html
+          ansible.builtin.lineinfile:
+            path: /srv/www/lst.lan/index.html
+            regexp: '.*<h1>.*</h1>.*'
+            line: "<h1>Welcome to Hieu's nginx lst.lan (HTTPS)</h1>"
+
+    - tags: restart_nginx
+      block:
+        # - name: Stop and disable apache2
+        #   ansible.builtin.service:
+        #     name: apache2
+        #     state: stopped
+        #     enabled: no
+
+        - name: Start and enable nginx
+          ansible.builtin.service:
+            name: nginx
+            state: restarted
+            enabled: yes
+
+    - tags: update_ufw
+      block:
+        - name: Allow nginx secure traffic over port 4443
+          ansible.builtin.ufw:
+            rule: allow
+            port: 4443
+            proto: tcp
+            log: true
+
 
   handlers:
     - name: restart nginx
