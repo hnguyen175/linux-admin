@@ -1,0 +1,74 @@
+---
+- name: Create cert with Apache
+  hosts: lst2
+  become: no
+
+  vars:
+    cert_dir: /etc/apache2/cert
+
+  tasks:
+    - tags: prep_cert
+      block:
+        - name: SSL a2enmod
+          ansible.builtin.command: a2enmod ssl
+          register: ssl_module_enabled
+        - ansible.builtin.debug:
+            var: ssl_module_enabled.stdout
+        - ansible.builtin.include_tasks: ../../tasks/stat.yaml
+          vars:
+            dir_path: "/etc/apache2"
+            dir_stat: apache2_dir_stat
+        - ansible.builtin.file:
+            path: "{{ cert_dir }}"
+            state: directory
+            owner: "{{ apache2_dir_stat.uid }}"
+            group: "{{ apache2_dir_stat.gid }}"
+            mode: "{{ apache2_dir_stat.mode }}"
+
+    - tags: create_cert
+      block:
+        - name: Create private key
+          community.crypto.openssl_privatekey:
+            type: RSA
+            size: 2048
+            path: "{{ cert_dir }}/lst-lan.key"
+
+        - community.crypto.openssl_csr:
+            path: "{{ cert_dir }}/lst-lan.csr"
+            privatekey_path: "{{ cert_dir }}/lst-lan.key"
+            common_name: "www.lst.lan"
+        - community.crypto.x509_certificate:
+            path: "{{ cert_dir }}/lst-lan.crt"
+            privatekey_path: "{{ cert_dir }}/lst-lan.key"
+            csr_path: "{{ cert_dir }}/lst-lan.csr"
+            provider: selfsigned
+            selfsigned_not_after: "+365d"
+            mode: 0644
+
+    - tags: ensite
+      block:
+        - name: Add ssl configuration
+          ansible.builtin.copy:
+            src: lst-lan-ssl.conf
+            dest: /etc/apache2/sites-available/lst-lan-ssl.conf
+            owner: root
+            group: root
+            mode: 0644
+        - name: Enable site
+          ansible.builtin.file:
+            path: /etc/apache2/sites-available/virtual-lst-host.conf
+            state: absent
+        - ansible.builtin.file:
+            path: /etc/apache2/sites-enabled/lst-lan-ssl.conf
+            state: link
+            src: /etc/apache2/sites-available/lst-lan-ssl.conf
+
+    - tags: restart_apache
+      block:
+        - name: Restart Apache
+          ansible.builtin.service:
+            name: apache2
+            state: restarted
+          register: apache_restarted
+        - ansible.builtin.debug:
+            var: apache_restarted.state
