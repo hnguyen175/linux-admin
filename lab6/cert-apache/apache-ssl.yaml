@@ -79,3 +79,11 @@
           register: apache_restarted
         - ansible.builtin.debug:
             var: apache_restarted.state
+
+    - tags: update_index
+      block:
+        - name: Update index.html
+          ansible.builtin.lineinfile:
+            path: /srv/www/lst.lan/index.html
+            regexp: '.*<h1>.*</h1>.*'
+            line: '<h1>Welcome to lst.lan (HTTPS)</h1>'
