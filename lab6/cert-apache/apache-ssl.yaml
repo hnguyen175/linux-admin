@@ -37,6 +37,13 @@
             path: "{{ cert_dir }}/lst-lan.csr"
             privatekey_path: "{{ cert_dir }}/lst-lan.key"
             common_name: "www.lst.lan"
+            country_name: US
+            state_or_province_name: California
+            organization_name: lst
+            organizational_unit_name: COMP643
+            email_address: admin@lst.lan
+            subject_alt_name: "DNS:www.lst.lan"
+
         - community.crypto.x509_certificate:
             path: "{{ cert_dir }}/lst-lan.crt"
             privatekey_path: "{{ cert_dir }}/lst-lan.key"
@@ -56,7 +63,7 @@
             mode: 0644
         - name: Enable site
           ansible.builtin.file:
-            path: /etc/apache2/sites-available/virtual-lst-host.conf
+            path: /etc/apache2/sites-enabled/virtual-lst-host.conf
             state: absent
         - ansible.builtin.file:
             path: /etc/apache2/sites-enabled/lst-lan-ssl.conf
