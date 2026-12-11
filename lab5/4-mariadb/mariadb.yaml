@@ -61,7 +61,7 @@
             - FLUSH PRIVILEGES;
 
     - tags: create_db
-      when: inventory_hostname != 'lst-dhcp'
+      when: inventory_hostname == 'lst2'
       block:
       - name: Create new database
         ansible.builtin.mysql_db:
@@ -84,14 +84,20 @@
               emp_name VARCHAR(50) NOT NULL UNIQUE
             );
 
-    - tags: insert_data
-      when: inventory_hostname != 'lst-dhcp'
-      block:
       - name: Insert data into employees table
         ansible.builtin.mysql_query:
           login_unix_socket: /var/run/mysqld/mysqld.sock
           query: |
             INSERT IGNORE INTO db_emp.employees (emp_name) VALUES ('Bobby'), ('Brett'), ('Sally');
+
+    - tags: clear_db_on_lst1
+      when: inventory_hostname == 'lst1'
+      block:
+      - name: Clear db_emp on lst1
+        ansible.builtin.mysql_db:
+          login_unix_socket: /var/run/mysqld/mysqld.sock
+          name: db_emp
+          state: absent
 
     - tags: add_ufw_profile
       when: inventory_hostname != 'lst-dhcp'
