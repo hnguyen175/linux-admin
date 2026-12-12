@@ -6,3 +6,4 @@ packages_common:
   - lynx
   - direnv
   - git
+  - python3-pymysql
