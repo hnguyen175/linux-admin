@@ -82,7 +82,7 @@
       when: inventory_hostname == 'localhost'
       block:
         - name: Install ansible MariaDB plugin
-          ansible.builtin.command: ansible-galaxy collection install community.mysql
+          ansible.builtin.command: ansible-galaxy collection install community.mysql ansible.mariadb
 
     - tags: customize_bashrc
       block:
@@ -120,6 +120,30 @@
             path: "/home/{{ bash_user }}/.bashrc"
             regexp: '^shopt \-u progcomp$'
             line: shopt -u progcomp
+            insertafter: EOF
+        - name: Alias for dirs verbose
+          ansible.builtin.lineinfile:
+            path: "/home/{{ bash_user }}/.bashrc"
+            regexp: "^alias dirs='dirs -v'"
+            line: alias dirs='dirs -v'
+            insertafter: EOF
+        - name: pushd function
+          ansible.builtin.lineinfile:
+            path: "/home/{{ bash_user }}/.bashrc"
+            regexp: "^pushd\\(\\) \\{"
+            line: |
+              pushd() {
+                builtin pushd "$@" > /dev/null && builtin dirs -v
+              }
+            insertafter: EOF
+        - name: popd function
+          ansible.builtin.lineinfile:
+            path: "/home/{{ bash_user }}/.bashrc"
+            regexp: "^popd\\(\\) \\{"
+            line: |
+              popd() {
+                builtin popd "$@" > /dev/null && builtin dirs -v
+              }
             insertafter: EOF
 
     - tags: Git retrieve tmux-resurrect
