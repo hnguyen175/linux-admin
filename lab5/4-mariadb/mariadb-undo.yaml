@@ -21,26 +21,17 @@
           path: /etc/ufw/applications.d/mariadb
           state: absent
 
-    - tags: remove_db
-      when: inventory_hostname != 'lst-dhcp'
-      block:
-      - name: Remove table employee from db_emp
-        ansible.builtin.mysql_query:
-          login_unix_socket: /var/run/mysqld/mysqld.sock
-          query: "DROP TABLE IF EXISTS db_emp.employee;"
-      - name: Remove database db_emp
-        ansible.builtin.mysql_db:
-          login_unix_socket: /var/run/mysqld/mysqld.sock
-          name: db_emp
-          state: absent
-
     - tags: uninstall_mariadb
       when: inventory_hostname != 'lst-dhcp'
       block:
+      - name: Gather service facts
+        ansible.builtin.service_facts:
+
       - name: Stop mariadb service
         ansible.builtin.service:
           name: mariadb
           state: stopped
+        when: ansible_facts.services.get('mariadb.service', {}).get('state') == 'running'
 
       - name: Configure MariaDB purge to remove databases
         ansible.builtin.debconf:
@@ -49,11 +40,11 @@
           value: 'true'
           vtype: boolean
 
-      - name: Remove packages
-        ansible.builtin.apt:
-          name: "{{ mariadb_pkg }}"
-          state: absent 
-          purge: true
+      # - name: Remove packages
+      #   ansible.builtin.apt:
+      #     name: "{{ mariadb_pkg }}"
+      #     state: absent 
+      #     purge: true
 
       - name: Purge MariaDB packages
         ansible.builtin.apt:
@@ -64,6 +55,7 @@
             - mysql-common
           state: absent
           purge: true
+        when: ansible_facts.services.get('mariadb.service', {}).get('state') == 'running'
 
       - name: Remove residual MariaDB directories
         ansible.builtin.file:
