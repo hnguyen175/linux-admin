@@ -37,21 +37,32 @@
     - tags: uninstall_mariadb
       when: inventory_hostname != 'lst-dhcp'
       block:
-      - name: Configure MariaDB purge to remove databases
-        ansible.builtin.debconf:
-          name: mariadb
-          question: mariadb-server/postrm_remove_databases
-          value: 'true'
-          vtype: boolean
       - name: Stop mariadb service
         ansible.builtin.service:
           name: mariadb
           state: stopped
 
+      - name: Configure MariaDB purge to remove databases
+        ansible.builtin.debconf:
+          name: mariadb-server
+          question: mariadb-server/postrm_remove_databases
+          value: 'true'
+          vtype: boolean
+
       - name: Remove packages
         ansible.builtin.apt:
           name: "{{ mariadb_pkg }}"
           state: absent 
+          purge: true
+
+      - name: Purge MariaDB packages
+        ansible.builtin.apt:
+          name:
+            - mariadb-server
+            - mariadb-client
+            - mariadb-common
+            - mysql-common
+          state: absent
           purge: true
 
       - name: Remove residual MariaDB directories
