@@ -37,17 +37,31 @@
     - tags: uninstall_mariadb
       when: inventory_hostname != 'lst-dhcp'
       block:
-      - name: Stop mariadb service on lst2
+      - name: Configure MariaDB purge to remove databases
+        ansible.builtin.debconf:
+          name: mariadb
+          question: mariadb-server/postrm_remove_databases
+          value: 'true'
+          vtype: boolean
+      - name: Stop mariadb service
         ansible.builtin.service:
           name: mariadb
           state: stopped
-          purge: true
 
-      - name: Remove packages on lst2
+      - name: Remove packages
         ansible.builtin.apt:
           name: "{{ mariadb_pkg }}"
           state: absent 
           purge: true
+
+      - name: Remove residual MariaDB directories
+        ansible.builtin.file:
+          path: "{{ item }}"
+          state: absent
+        loop:
+          - /etc/mysql
+          - /var/lib/mysql
+          - /var/log/mysql
 
     - tags: uninstall_mariadb_client
       when: inventory_hostname == 'lst-dhcp'

@@ -1,0 +1,28 @@
+---
+- name: Lab 6B with new DB 'emp', and table 'emp' on lst2
+  hosts: lst2
+  gather_facts: false
+
+  tasks:
+    - name: Create new database 'emp'
+      ansible.builtin.mysql_db:
+        login_unix_socket: /var/run/mysqld/mysqld.sock
+        name: emp
+        state: present
+
+    - name: Create new table 'emp' in database 'emp'
+      ansible.builtin.mysql_query:
+        login_unix_socket: /var/run/mysqld/mysqld.sock
+        login_db: emp
+        query: |
+          CREATE TABLE IF NOT EXISTS emp (
+            id int unsigned not null primary key AUTO_INCREMENT,
+            name VARCHAR(50) NOT NULL UNIQUE
+          );
+
+    - name: Insert test data into table 'emp'
+      ansible.builtin.mysql_query:
+        login_unix_socket: /var/run/mysqld/mysqld.sock
+        login_db: emp
+        query: |
+          INSERT INTO emp (name) VALUES ('Ralph'), ('Joey'), ('Karen'), ('Kim'), ('Jack'), ('Becky');

@@ -61,7 +61,7 @@
             - FLUSH PRIVILEGES;
 
     - tags: create_db
-      when: inventory_hostname == 'lst2'
+      when: inventory_hostname != 'lst-dhcp'
       block:
       - name: Create new database
         ansible.builtin.mysql_db:
@@ -72,14 +72,16 @@
       - name: Drop table if exists in db_emp
         ansible.builtin.mysql_query:
           login_unix_socket: /var/run/mysqld/mysqld.sock
+          login_db: db_emp
           query: |
-            DROP TABLE IF EXISTS db_emp.employees;
+            DROP TABLE IF EXISTS employees;
 
       - name: Create new table in db_emp
         ansible.builtin.mysql_query:
           login_unix_socket: /var/run/mysqld/mysqld.sock
+          login_db: db_emp
           query: |
-            CREATE TABLE IF NOT EXISTS db_emp.employees (
+            CREATE TABLE IF NOT EXISTS employees (
               empid int unsigned not null primary key AUTO_INCREMENT,
               emp_name VARCHAR(50) NOT NULL UNIQUE
             );
@@ -87,8 +89,10 @@
       - name: Insert data into employees table
         ansible.builtin.mysql_query:
           login_unix_socket: /var/run/mysqld/mysqld.sock
+          login_db: db_emp
           query: |
-            INSERT IGNORE INTO db_emp.employees (emp_name) VALUES ('Bobby'), ('Brett'), ('Sally');
+            INSERT IGNORE INTO employees (emp_name) VALUES ('Bobby'), ('Brett'), ('Sally');
+        when: inventory_hostname == 'lst2'
 
     - tags: clear_db_on_lst1
       when: inventory_hostname == 'lst1'

@@ -1,5 +1,5 @@
 [mysqld]
 server-id = 1
 log-bin
-binlog-do-db = db_emp
+binlog_format = ROW
 bind-address=192.168.122.202

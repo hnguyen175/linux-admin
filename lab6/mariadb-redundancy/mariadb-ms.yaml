@@ -47,7 +47,7 @@
     - tags: db_replication
       block:
         - name: Stop replication on lst1
-          ansible.mysql.mysql_replication:
+          ansible.builtin.mysql_replication:
             login_unix_socket: /var/run/mysqld/mysqld.sock
             mode: stopreplica
             fail_on_error: true
@@ -74,13 +74,13 @@
           when: inventory_hostname == "lst2"
 
         - name: Start replication
-          ansible.mysql.mysql_replication:
+          ansible.builtin.mysql_replication:
             login_unix_socket: /var/run/mysqld/mysqld.sock
             mode: startreplica
           when: inventory_hostname == "lst1"
 
         - name: Get replication status
-          community.mysql.mysql_replication:
+          ansible.builtin.mysql_replication:
             login_unix_socket: /var/run/mysqld/mysqld.sock
             mode: getreplica
           register: replication_status
@@ -90,3 +90,12 @@
           ansible.builtin.debug:
             var: replication_status
           when: inventory_hostname == "lst1"
+
+    - tags: test_data
+      block:
+        - name: Add test data for lst2
+          ansible.builtin.mysql_query:
+            login_unix_socket: /var/run/mysqld/mysqld.sock
+            login_db: db_emp
+            query: "INSERT INTO db_emp.employees (emp_name) VALUES ('Karen'), ('Rich'), ('Mick')"
+          when: inventory_hostname == "lst2"
