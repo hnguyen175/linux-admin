@@ -7,3 +7,4 @@ packages_common:
   - direnv
   - git
   - python3-pymysql
+  - python3-paramiko

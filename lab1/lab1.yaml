@@ -128,22 +128,31 @@
             line: alias dirs='dirs -v'
             insertafter: EOF
         - name: pushd function
-          ansible.builtin.lineinfile:
+          ansible.builtin.blockinfile:
             path: "/home/{{ bash_user }}/.bashrc"
-            regexp: "^pushd\\(\\) \\{"
-            line: |
+            marker: "# {mark} ANSIBLE MANAGED BLOCK: pushd function"
+            block: |
               pushd() {
                 builtin pushd "$@" > /dev/null && builtin dirs -v
               }
             insertafter: EOF
+            validate: '/bin/bash -n %s'
         - name: popd function
-          ansible.builtin.lineinfile:
+          ansible.builtin.blockinfile:
             path: "/home/{{ bash_user }}/.bashrc"
-            regexp: "^popd\\(\\) \\{"
-            line: |
+            marker: "# {mark} ANSIBLE MANAGED BLOCK: popd function"
+            block: |
               popd() {
                 builtin popd "$@" > /dev/null && builtin dirs -v
               }
+            insertafter: EOF
+            validate: '/bin/bash -n %s'
+        - name: Alias for ansible-playbook
+          when: inventory_hostname == 'localhost'
+          ansible.builtin.lineinfile:
+            path: "/home/{{ bash_user }}/.bashrc"
+            regexp: "^alias ap='ansible-playbook'"
+            line: alias ap='ansible-playbook'
             insertafter: EOF
 
     - tags: Git retrieve tmux-resurrect

@@ -27,3 +27,22 @@
       ansible.builtin.systemd_service:
         name: sshd
         state: restarted
+
+    - tags: update_ssh_ports
+      block:
+      - name: Update localhost's ~/.ssh/config
+        vars:
+          ansible_become: false
+        community.general.ssh_config:
+          ssh_config_file: "{{ lookup('env', 'HOME') }}/.ssh/config"
+          host: "{{ item.host }}"
+          hostname: "{{ item.ip }}"
+          port: "{{ item.port }}"
+          remote_user: sysadmin
+          identity_file: "{{ lookup('env', 'HOME') }}/.ssh/lst"
+          state: present
+        loop:
+          - { host: lst1, ip: '192.168.122.201', port: '4222' }
+          - { host: lst2, ip: '192.168.122.202', port: '4333' }
+        run_once: true
+        when: inventory_hostname == 'localhost'

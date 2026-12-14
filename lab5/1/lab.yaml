@@ -175,7 +175,7 @@
       ansible.builtin.command: networkctl renew enp1s0
       when:
         - inventory_hostname == 'lst1'
-        - lookup('env', 'USER') != 'sysadmin'
+        - lookup('env', 'USER') == 'sysadmin'
       delegate_to: lst-dhcp
       listen: Refresh network interface
   
