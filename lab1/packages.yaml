@@ -8,3 +8,4 @@ packages_common:
   - git
   - python3-pymysql
   - python3-paramiko
+  - podman

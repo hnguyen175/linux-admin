@@ -82,7 +82,7 @@
       when: inventory_hostname == 'localhost'
       block:
         - name: Install ansible MariaDB plugin
-          ansible.builtin.command: ansible-galaxy collection install community.mysql ansible.mariadb
+          ansible.builtin.command: ansible-galaxy collection install community.mysql ansible.mariadb containers.podman
 
     - tags: customize_bashrc
       block:
