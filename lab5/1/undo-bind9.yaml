@@ -1,0 +1,52 @@
+---
+- name: Remove bind9
+  gather_facts: false
+  hosts: lst1
+
+  tasks:
+    - tags: uninstall_bind9
+      block:
+      - name: Remove bind9
+        ansible.builtin.apt:
+          name: bind9
+          state: absent
+          purge: true
+
+    - tags: remove_bind9_config
+      notify: Refresh DNS
+      block:
+      - name: Restore /etc/dhcp/dhcpd.conf from backup
+        include_tasks: ../../tasks/restore-backup.yaml
+        vars:
+          file_path: /etc/dhcp/dhcpd.conf
+        when: inventory_hostname == 'lst1'
+
+      - name: Restore /etc/network/interfaces.d/enp1s0.network from backup
+        include_tasks: ../../tasks/restore-backup.yaml
+        vars:
+          file_path: /etc/network/interfaces.d/enp1s0.network
+        when: inventory_hostname != 'lst-dhcp'
+
+
+  handlers:
+    - tags: restart_services
+      block:
+      - name: Restart isc-dhcp-server service
+        ansible.builtin.service:
+          name: isc-dhcp-server
+          state: restarted
+        when: inventory_hostname == 'lst1'
+        listen: Refresh DNS
+
+      - name: Restart networking service
+        ansible.builtin.service:
+          name: networking
+          state: restarted
+        when: inventory_hostname != 'lst-dhcp'
+        listen: Refresh DNS
+
+      - name: Refresh enp1s0 network interface
+        ansible.builtin.command: networkctl renew enp1s0
+        delegate_to: lst-dhcp
+        when: inventory_hostname == 'lst1'
+        listen: Refresh DNS

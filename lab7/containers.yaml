@@ -4,15 +4,31 @@
     gather_facts: false
 
     tasks:
-      - name: Create containers
-        ansible.builtin.apt:
-          name: podman
-          state: present
+      - tags: installing
+        block:
+        - name: Create containers
+          ansible.builtin.apt:
+            name: podman
+            state: present
 
-      - name: pull image
-        vars:
-          ansible_become: false
-        containers.podman.podman_image:
-          name: docker.io/library/nginx
-          tag: latest
-          state: present
+      - tags: get_image
+        block:
+        - name: get latest image
+          vars:
+            ansible_become: false
+          containers.podman.podman_image:
+            name: docker.io/library/nginx
+            tag: latest
+            state: present
+
+      - tags: start_container
+        block:
+        - name: Start Nginx container
+          vars:
+            ansible_become: false
+          containers.podman.podman_container:
+            name: nginx
+            image: docker.io/library/nginx:latest
+            state: started
+            ports:
+              - "8181:80"
