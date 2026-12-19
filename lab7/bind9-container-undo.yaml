@@ -1,0 +1,76 @@
+---
+- name: Containers undo
+  hosts: lsts
+  gather_facts: true
+  become: true
+
+  tasks:
+    - tags: stop_bind9
+      when: inventory_hostname == 'lst1'
+      block:
+      - name: stop bind9
+        containers.podman.podman_container:
+          name: bind9
+          state: absent
+
+      - name: remove bind9 image
+        containers.podman.podman_image:
+          name: docker.io/internetsystemsconsortium/bind9:9.21
+          state: absent
+          force: true
+
+      - name: Prune unused Podman volumes
+        containers.podman.podman_prune:
+          volume: true
+
+    - tags: uninstalling_podman
+      when: inventory_hostname == 'lst1'
+      block:
+      - name: Remove podman package
+        ansible.builtin.apt:
+          name: podman
+          state: absent 
+          purge: true
+
+    - tags: update_dhcpd
+      when: inventory_hostname == 'lst1'
+      block:
+      - name: Update dhcpd.conf to use 192.168.122.1
+        lineinfile:
+          path: /etc/dhcp/dhcpd.conf
+          regexp: '^\s*option\s+domain-name-servers\s+192.168.122.\d+;$'
+          line: 'option domain-name-servers 192.168.122.1;'
+          backup: true
+
+      - name: Restart isc-dhcp-server service
+        ansible.builtin.service:
+          name: isc-dhcp-server
+          state: restarted
+
+    - tags: update_for_static
+      when: inventory_hostname != 'lst-dhcp'
+      block:
+      - name: Update dns-nameservers in /etc/network/interfaces.d/enp1s0.network
+        ansible.builtin.replace:
+          path: /etc/network/interfaces.d/enp1s0.network
+          regexp: '([ \t]*dns-nameservers)\s+.*\.201$'
+          replace: '\1 192.168.122.1'
+          backup: true
+
+      - name: Restart networking service
+        ansible.builtin.service:
+          name: networking
+          state: restarted
+
+    - tags: update_for_dhcp
+      when: inventory_hostname == 'lst-dhcp'
+      block:
+      - name: refresh enp1s0
+        when: ansible_facts['distribution'] == 'Ubuntu'
+        command: networkctl renew enp1s0
+
+      - name: restart networking service
+        when: ansible_facts['distribution'] == 'Debian'
+        service:
+          name: networking
+          state: restarted

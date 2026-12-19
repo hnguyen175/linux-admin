@@ -1,0 +1,115 @@
+---
+- name: Containers
+  hosts: lsts
+  gather_facts: true
+
+  vars:
+    home_dir: "{{ lookup('env', 'HOME') }}"
+
+  tasks:
+
+    # - tags: debug
+    #   block:
+    #   - name: Debug home_dir variable
+    #     ansible.builtin.debug:
+    #       msg: "{{ home_dir }}"
+    #   - name: Display OS family
+    #     ansible.builtin.debug:
+    #       var: ansible_facts['distribution']
+
+    - tags: installing
+      when: inventory_hostname == 'lst1'
+      block:
+      - name: Install podman
+        ansible.builtin.apt:
+          name: podman
+          state: present
+
+    - tags: get_bind9
+      when: inventory_hostname == 'lst1'
+      block:
+      - name: Get bind9:9.21
+        vars:
+          ansible_become: false
+        containers.podman.podman_image:
+          name: docker.io/internetsystemsconsortium/bind9:9.21
+          state: present
+
+    - tags: copy_configs
+      when: inventory_hostname == 'lst1'
+      block:
+      - name: Remove existing etc-bind/ if exist
+        file:
+          path: "{{ home_dir }}/etc-bind"
+          state: absent
+
+    # - tags: standby_bind9
+    #   when: inventory_hostname == 'lst1'
+    #   block:
+    #   - name: Create the bind9 container in standby mode
+    #     containers.podman.podman_container:
+    #       name: bind9-docker-hieu
+    #       image: docker.io/internetsystemsconsortium/bind9:9.21
+    #       state: created
+    #       image_volume: ignore
+
+      - name: Copy configs to host machine
+        copy:
+          src: etc-bind/
+          dest: "{{ home_dir }}/etc-bind/"
+
+    - tags: start_bind9
+      when: inventory_hostname == 'lst1'
+      block:
+      - name: Start Bind9 container
+        containers.podman.podman_container:
+          name: bind9-docker-hieu
+          image: docker.io/internetsystemsconsortium/bind9:9.21
+          state: started
+          network:
+          - host
+          volumes:
+          - "{{ home_dir }}/etc-bind:/etc/bind"
+
+    - tags: update_dhcpd
+      when: inventory_hostname == 'lst1'
+      block:
+      - name: Update dhcpd.conf to use bind9 container as DNS server
+        lineinfile:
+          path: /etc/dhcp/dhcpd.conf
+          regexp: '^\s*option\s+domain-name-servers\s+192.168.122.\d+;$'
+          line: 'option domain-name-servers 192.168.122.201;'
+          backup: true
+
+      - name: Restart isc-dhcp-server service
+        ansible.builtin.service:
+          name: isc-dhcp-server
+          state: restarted
+
+    - tags: update_for_static
+      when: inventory_hostname != 'lst-dhcp'
+      block:
+      - name: Update dns-nameservers in /etc/network/interfaces.d/enp1s0.network
+        ansible.builtin.replace:
+          path: /etc/network/interfaces.d/enp1s0.network
+          regexp: '([ \t]*dns-nameservers)\s+.*\.1$'
+          replace: '\1 192.168.122.201'
+          backup: true
+
+      - name: Restart networking service
+        ansible.builtin.service:
+          name: networking
+          state: restarted
+
+    - tags: update_for_dhcp
+      when: inventory_hostname == 'lst-dhcp'
+      block:
+      - name: refresh enp1s0
+        when: ansible_facts['distribution'] == 'Ubuntu'
+        command: networkctl renew enp1s0
+
+      - name: restart networking service
+        when: ansible_facts['distribution'] == 'Debian'
+        service:
+          name: networking
+          state: restarted

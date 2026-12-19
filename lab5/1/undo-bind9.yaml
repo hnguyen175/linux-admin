@@ -1,12 +1,13 @@
 ---
 - name: Remove bind9
   gather_facts: false
-  hosts: lst1
+  hosts: lst1,lst2
 
   tasks:
     - tags: uninstall_bind9
       block:
       - name: Remove bind9
+        when: inventory_hostname == 'lst1'
         ansible.builtin.apt:
           name: bind9
           state: absent
