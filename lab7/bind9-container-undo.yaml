@@ -4,13 +4,19 @@
   gather_facts: true
   become: true
 
+  vars:
+    home_dir: "{{ lookup('env', 'HOME') }}"
+
+  vars_files:
+    - constant.yaml
+
   tasks:
     - tags: stop_bind9
       when: inventory_hostname == 'lst1'
       block:
       - name: stop bind9
         containers.podman.podman_container:
-          name: bind9
+          name: "{{ bind9_container }}"
           state: absent
 
       - name: remove bind9 image
@@ -23,29 +29,36 @@
         containers.podman.podman_prune:
           volume: true
 
+    - tags: rm_kea_dhcp
+      when: inventory_hostname == 'lst1'
+      block:
+      - name: Remove podman container for Kea DHCP
+        containers.podman.podman_container:
+          name: "{{ dhcp_container }}"
+          state: absent
+
+      - name: Remove directories for Kea DHCP container
+        file:
+          path: "{{ item }}"
+          state: absent
+        loop:
+          - "{{ home_dir }}/etc-kea-dhcp"
+          - "{{ home_dir }}/var-lib-kea"
+
     - tags: uninstalling_podman
       when: inventory_hostname == 'lst1'
       block:
+      - name: Disable automatic container startup at boot
+        ansible.builtin.systemd_service:
+          name: podman-restart.service
+          enabled: false
+          state: stopped
+
       - name: Remove podman package
         ansible.builtin.apt:
           name: podman
           state: absent 
           purge: true
-
-    - tags: update_dhcpd
-      when: inventory_hostname == 'lst1'
-      block:
-      - name: Update dhcpd.conf to use 192.168.122.1
-        lineinfile:
-          path: /etc/dhcp/dhcpd.conf
-          regexp: '^\s*option\s+domain-name-servers\s+192.168.122.\d+;$'
-          line: 'option domain-name-servers 192.168.122.1;'
-          backup: true
-
-      - name: Restart isc-dhcp-server service
-        ansible.builtin.service:
-          name: isc-dhcp-server
-          state: restarted
 
     - tags: update_for_static
       when: inventory_hostname != 'lst-dhcp'

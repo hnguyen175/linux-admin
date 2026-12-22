@@ -12,8 +12,8 @@
     - name: UnInstall packages on lst1
       ansible.builtin.apt:
         name: "{{ packages }}"
-        update_cache: true
         state: absent
+        purge: true
 
     - name: Gather packages
       ansible.builtin.package_facts:
@@ -25,3 +25,11 @@
       when:
         - "item not in ansible_facts.packages"
       loop: "{{ packages }}"
+
+    - name: Remove configuration files
+      file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/dhcp/dhcpd.conf
+        - /etc/default/isc-dhcp-server

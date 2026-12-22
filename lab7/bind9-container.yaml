@@ -6,33 +6,16 @@
   vars:
     home_dir: "{{ lookup('env', 'HOME') }}"
 
+  vars_files:
+    - constant.yaml
+
   tasks:
-
-    # - tags: debug
-    #   block:
-    #   - name: Debug home_dir variable
-    #     ansible.builtin.debug:
-    #       msg: "{{ home_dir }}"
-    #   - name: Display OS family
-    #     ansible.builtin.debug:
-    #       var: ansible_facts['distribution']
-
     - tags: installing
       when: inventory_hostname == 'lst1'
       block:
       - name: Install podman
         ansible.builtin.apt:
           name: podman
-          state: present
-
-    - tags: get_bind9
-      when: inventory_hostname == 'lst1'
-      block:
-      - name: Get bind9:9.21
-        vars:
-          ansible_become: false
-        containers.podman.podman_image:
-          name: docker.io/internetsystemsconsortium/bind9:9.21
           state: present
 
     - tags: copy_configs
@@ -42,16 +25,6 @@
         file:
           path: "{{ home_dir }}/etc-bind"
           state: absent
-
-    # - tags: standby_bind9
-    #   when: inventory_hostname == 'lst1'
-    #   block:
-    #   - name: Create the bind9 container in standby mode
-    #     containers.podman.podman_container:
-    #       name: bind9-docker-hieu
-    #       image: docker.io/internetsystemsconsortium/bind9:9.21
-    #       state: created
-    #       image_volume: ignore
 
       - name: Copy configs to host machine
         copy:
@@ -63,28 +36,48 @@
       block:
       - name: Start Bind9 container
         containers.podman.podman_container:
-          name: bind9-docker-hieu
+          name: "{{ bind9_container }}"
           image: docker.io/internetsystemsconsortium/bind9:9.21
           state: started
           network:
           - host
           volumes:
           - "{{ home_dir }}/etc-bind:/etc/bind"
+          restart_policy: always
 
-    - tags: update_dhcpd
+      - name: Enable automatic container startup at boot
+        ansible.builtin.systemd_service:
+          name: podman-restart.service
+          enabled: true
+          state: started
+
+    - tags: isc_kea_dhcp
       when: inventory_hostname == 'lst1'
       block:
-      - name: Update dhcpd.conf to use bind9 container as DNS server
-        lineinfile:
-          path: /etc/dhcp/dhcpd.conf
-          regexp: '^\s*option\s+domain-name-servers\s+192.168.122.\d+;$'
-          line: 'option domain-name-servers 192.168.122.201;'
-          backup: true
+      - name: Create directories for Kea DHCP container
+        file:
+          path: "{{ home_dir }}/var-lib-kea/"
+          state: directory
 
-      - name: Restart isc-dhcp-server service
-        ansible.builtin.service:
-          name: isc-dhcp-server
-          state: restarted
+      - name: Copy configs to host machine
+        copy:
+          src: etc-kea-dhcp/
+          dest: "{{ home_dir }}/etc-kea-dhcp/"
+
+      - name: Download and run Kea DHCP container
+        containers.podman.podman_container:
+          name: "{{ dhcp_container }}"
+          image: docker.cloudsmith.io/isc/docker/kea-dhcp4:3.3.4
+          state: started
+          network:
+          - host
+          cap_add:
+          - NET_RAW
+          - NET_BIND_SERVICE
+          volumes:
+          - "{{ home_dir }}/etc-kea-dhcp:/etc/kea:ro"
+          - "{{ home_dir }}/var-lib-kea:/var/lib/kea:rw"
+          restart_policy: always
 
     - tags: update_for_static
       when: inventory_hostname != 'lst-dhcp'
